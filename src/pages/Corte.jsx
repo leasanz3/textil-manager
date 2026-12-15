@@ -1637,7 +1637,7 @@ function CorteProductoSection({ prod, entries, allPiezas, allAjustes, piezasReq,
           <CortePiezasSueltasSection
             sessionId={sessionId}
             productoId={entries[0].prodEntry.producto_id}
-            catalogPiezas={prod?.piezas || []}
+            catalogPiezas={(prod?.piezas || []).filter(p => { const r = entries[0].prodEntry.tela_rol; return !r || p.tela_rol === r })}
             talles={talles}
             piezasSueltas={piezasSueltas}
             onReload={onReload}
