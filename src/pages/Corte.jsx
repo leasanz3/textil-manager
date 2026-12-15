@@ -440,7 +440,7 @@ function CortePedidoSection({ marcadaId, productoId, talles, pedidoTalles, onRel
 
 // ── CorteResumenSection ────────────────────────────────────────────────────────
 
-function CorteResumenSection({ entries, allPiezas, allAjustes, piezasReq, pedidoTalles, talles, productoId, marcadaId }) {
+function CorteResumenSection({ entries, allPiezas, allAjustes, piezasReq, pedidoTalles, talles, productoId, marcadaId, piezasSueltas }) {
   const [collapsed, setCollapsed] = useState(false)
 
   const mine      = pedidoTalles.filter(p => p.marcada_id === marcadaId && p.producto_id === productoId)
@@ -464,6 +464,11 @@ function CorteResumenSection({ entries, allPiezas, allAjustes, piezasReq, pedido
         cortadoMap[pieza][talle] = (cortadoMap[pieza][talle] || 0) + qty
       }
     }
+  }
+  // sumar piezas sueltas al cortadoMap
+  for (const ps of (piezasSueltas || []).filter(p => p.producto_id === productoId)) {
+    if (!cortadoMap[ps.pieza_nombre]) cortadoMap[ps.pieza_nombre] = {}
+    cortadoMap[ps.pieza_nombre][ps.talle] = (cortadoMap[ps.pieza_nombre]?.[ps.talle] || 0) + (parseFloat(ps.cantidad) || 0)
   }
 
   const piezas = Object.keys(reqMap)
@@ -560,6 +565,91 @@ function CorteResumenSection({ entries, allPiezas, allAjustes, piezasReq, pedido
           </table>
         </div>
       )}
+    </div>
+  )
+}
+
+// ── CortePiezasSueltasSection ─────────────────────────────────────────────────
+
+function CortePiezasSueltasSection({ sessionId, productoId, catalogPiezas, talles, piezasSueltas, onReload }) {
+  const [adding, setAdding] = useState(false)
+  const [f, setF]           = useState({ pieza: '', talle: '', cantidad: '' })
+  const [saving, setSaving] = useState(false)
+
+  const mine     = (piezasSueltas || []).filter(p => p.producto_id === productoId)
+  const piezaOpts = [...new Set((catalogPiezas || []).map(p => p.nombre).filter(Boolean))]
+
+  async function add() {
+    if (!f.pieza || !f.talle || !f.cantidad) return
+    setSaving(true)
+    const { data: { user } } = await supabase.auth.getUser()
+    await supabase.from('cortes_piezas_sueltas').insert({
+      session_id: sessionId, producto_id: productoId,
+      pieza_nombre: f.pieza, talle: f.talle,
+      cantidad: parseInt(f.cantidad) || 0, user_id: user?.id,
+    })
+    setSaving(false); setAdding(false); setF({ pieza: '', talle: '', cantidad: '' }); onReload()
+  }
+
+  async function remove(id) {
+    await supabase.from('cortes_piezas_sueltas').delete().eq('id', id)
+    onReload()
+  }
+
+  if (!mine.length && !adding) return (
+    <div style={{ marginBottom: 6 }}>
+      <button style={S.btnS} onClick={() => setAdding(true)}>+ Piezas sueltas</button>
+    </div>
+  )
+
+  return (
+    <div style={{ marginBottom: 8, border: '1px solid #c0a860', background: '#fdf8e8' }}>
+      <div style={{ background: 'linear-gradient(to bottom,#f8f0d0,#f0e4b0)', padding: '4px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #c0a860' }}>
+        <span style={{ fontWeight: 700, fontSize: 10, color: '#5a3a00' }}>✂ PIEZAS SUELTAS</span>
+        <button style={S.btnS} onClick={() => setAdding(true)}>+ Agregar</button>
+      </div>
+      <div style={{ padding: '6px 8px' }}>
+        {mine.length > 0 && (
+          <table style={{ ...S.tbl, marginBottom: 6, width: '100%' }}>
+            <thead>
+              <tr>
+                <th style={S.thL}>Pieza</th>
+                <th style={S.th}>Talle</th>
+                <th style={S.th}>Cant.</th>
+                <th style={S.th}></th>
+              </tr>
+            </thead>
+            <tbody>
+              {mine.map(p => (
+                <tr key={p.id}>
+                  <td style={S.tdL}>{p.pieza_nombre}</td>
+                  <td style={S.td}>{p.talle}</td>
+                  <td style={{ ...S.td, fontWeight: 700 }}>{p.cantidad}</td>
+                  <td style={S.td}>
+                    <button style={S.btnD} onClick={() => remove(p.id)}>✕</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {adding && (
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
+            <select style={S.sel} value={f.pieza} onChange={e => setF(x => ({ ...x, pieza: e.target.value }))}>
+              <option value="">— pieza —</option>
+              {piezaOpts.map(p => <option key={p} value={p}>{p}</option>)}
+            </select>
+            <select style={S.sel} value={f.talle} onChange={e => setF(x => ({ ...x, talle: e.target.value }))}>
+              <option value="">— talle —</option>
+              {talles.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+            <input style={{ ...S.inp, width: 50 }} type="number" min="1" placeholder="cant"
+              value={f.cantidad} onChange={e => setF(x => ({ ...x, cantidad: e.target.value }))} />
+            <button style={S.btnP} onClick={add} disabled={saving}>{saving ? '...' : '✔'}</button>
+            <button style={S.btn} onClick={() => { setAdding(false); setF({ pieza: '', talle: '', cantidad: '' }) }}>✕</button>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -1460,7 +1550,7 @@ setTelaId(null); setTelaLabel_(''); setTelaQ(''); setTelaRes([])
 
 // ── CorteProductoSection ───────────────────────────────────────────────────────
 
-function CorteProductoSection({ prod, entries, allPiezas, allAjustes, piezasReq, pedidoTalles, onDeleteMarcada, onReload, sessionId }) {
+function CorteProductoSection({ prod, entries, allPiezas, allAjustes, piezasReq, pedidoTalles, onDeleteMarcada, onReload, sessionId, piezasSueltas }) {
   const [collapsed,     setCollapsed]     = useState(false)
   const [modalAddTela,  setModalAddTela]  = useState(false)
   const tabla      = prod?.tabla || 'adulto'
@@ -1535,10 +1625,19 @@ function CorteProductoSection({ prod, entries, allPiezas, allAjustes, piezasReq,
               onSave={() => { setModalAddTela(false); onReload() }}
             />
           )}
+          <CortePiezasSueltasSection
+            sessionId={sessionId}
+            productoId={entries[0].prodEntry.producto_id}
+            catalogPiezas={prod?.piezas || []}
+            talles={talles}
+            piezasSueltas={piezasSueltas}
+            onReload={onReload}
+          />
           <CorteResumenSection
             entries={entries} allPiezas={allPiezas} allAjustes={allAjustes}
             piezasReq={piezasReq} pedidoTalles={pedidoTalles} talles={talles}
             productoId={entries[0].prodEntry.producto_id} marcadaId={entries[0].marcada.id}
+            piezasSueltas={piezasSueltas}
           />
         </div>
       )}
@@ -1666,14 +1765,15 @@ export default function Corte({ onMenuClick }) {
     }
     if (!marcadas.length) { setLoadingFicha(false); return }
     const ids = marcadas.map(m => m.id)
-    const [pr, ar, ped, preq, ptal] = await Promise.all([
+    const [pr, ar, ped, preq, ptal, ps] = await Promise.all([
       supabase.from('cortes_piezas').select('*').in('marcada_id', ids),
       supabase.from('cortes_ajustes').select('*').in('marcada_id', ids).order('created_at'),
       supabase.from('cortes_pedidos').select('*, pedidos(id, cliente)').in('corte_id', ids),
       supabase.from('cortes_piezas_req').select('*').in('marcada_id', ids),
       supabase.from('cortes_pedido_talles').select('*').in('marcada_id', ids),
+      supabase.from('cortes_piezas_sueltas').select('*').eq('session_id', sid),
     ])
-    setFichaData({ session_id:sid, marcadas, piezas:pr.data||[], ajustes:ar.data||[], pedidos:ped.data||[], piezasReq:preq.data||[], pedidoTalles:ptal.data||[] })
+    setFichaData({ session_id:sid, marcadas, piezas:pr.data||[], ajustes:ar.data||[], pedidos:ped.data||[], piezasReq:preq.data||[], pedidoTalles:ptal.data||[], piezasSueltas:ps.data||[] })
     setLoadingFicha(false)
   }
 
@@ -1892,6 +1992,7 @@ export default function Corte({ onMenuClick }) {
                   piezasReq={fichaData.piezasReq||[]} pedidoTalles={fichaData.pedidoTalles||[]}
                   onDeleteMarcada={deleteMarcada} onReload={reloadFicha}
                   sessionId={fichaData.session_id}
+                  piezasSueltas={fichaData.piezasSueltas||[]}
                 />
               ))}
               <div style={{ padding:'6px 8px' }}>
