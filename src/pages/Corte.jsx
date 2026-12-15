@@ -576,23 +576,32 @@ function CortePiezasSueltasSection({ sessionId, productoId, catalogPiezas, talle
   const [f, setF]           = useState({ pieza: '', talle: '', cantidad: '' })
   const [saving, setSaving] = useState(false)
 
-  const mine     = (piezasSueltas || []).filter(p => p.producto_id === productoId)
+  const mine      = (piezasSueltas || []).filter(p => p.producto_id === productoId)
   const piezaOpts = [...new Set((catalogPiezas || []).map(p => p.nombre).filter(Boolean))]
 
   async function add() {
-    if (!f.pieza || !f.talle || !f.cantidad) return
+    const cant = Number(f.cantidad)
+    if (!f.pieza.trim() || !f.talle.trim() || !(cant > 0)) return
     setSaving(true)
     const { data: { user } } = await supabase.auth.getUser()
-    await supabase.from('cortes_piezas_sueltas').insert({
-      session_id: sessionId, producto_id: productoId,
-      pieza_nombre: f.pieza, talle: f.talle,
-      cantidad: parseInt(f.cantidad) || 0, user_id: user?.id,
+    const { error } = await supabase.from('cortes_piezas_sueltas').insert({
+      session_id:   sessionId,
+      producto_id:  productoId,
+      pieza_nombre: f.pieza.trim(),
+      talle:        f.talle.trim(),
+      cantidad:     cant,
+      user_id:      user?.id,
     })
-    setSaving(false); setAdding(false); setF({ pieza: '', talle: '', cantidad: '' }); onReload()
+    setSaving(false)
+    if (error) { alert('Error al guardar: ' + error.message); return }
+    setAdding(false); setF({ pieza: '', talle: '', cantidad: '' }); onReload()
   }
 
   async function remove(id) {
-    await supabase.from('cortes_piezas_sueltas').delete().eq('id', id)
+    const { data: { user } } = await supabase.auth.getUser()
+    const { error } = await supabase.from('cortes_piezas_sueltas').delete()
+      .eq('id', id).eq('user_id', user?.id)
+    if (error) { alert('Error al eliminar: ' + error.message); return }
     onReload()
   }
 

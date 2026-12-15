@@ -14,11 +14,14 @@ create table if not exists cortes_piezas_sueltas (
 
 alter table cortes_piezas_sueltas enable row level security;
 
-do $$ begin
-  if not exists (
-    select 1 from pg_policies
-    where tablename = 'cortes_piezas_sueltas' and policyname = 'auth'
-  ) then
-    create policy "auth" on cortes_piezas_sueltas for all using (auth.uid() is not null);
-  end if;
-end $$;
+drop policy if exists "auth"       on cortes_piezas_sueltas;
+drop policy if exists "cps_select" on cortes_piezas_sueltas;
+drop policy if exists "cps_insert" on cortes_piezas_sueltas;
+drop policy if exists "cps_delete" on cortes_piezas_sueltas;
+
+create policy "cps_select" on cortes_piezas_sueltas
+  for select using (user_id = auth.uid());
+create policy "cps_insert" on cortes_piezas_sueltas
+  for insert with check (user_id = auth.uid());
+create policy "cps_delete" on cortes_piezas_sueltas
+  for delete using (user_id = auth.uid());
