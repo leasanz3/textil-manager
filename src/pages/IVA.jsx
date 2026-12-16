@@ -35,9 +35,11 @@ export default function IVA({ onMenuClick }) {
   const [sortAsc,  setSortAsc]  = useState(false)
   const [buscarProv,    setBuscarProv]    = useState('')
   const [buscarCliente, setBuscarCliente] = useState('')
-  const [addingVenta,   setAddingVenta]   = useState(false)
-  const [fv,  setFv]  = useState(emptyVenta)
-  const [savingVenta, setSavingVenta] = useState(false)
+  const [addingVenta,      setAddingVenta]      = useState(false)
+  const [fv,               setFv]               = useState(emptyVenta)
+  const [savingVenta,      setSavingVenta]      = useState(false)
+  const [comprasCollapsed, setComprasCollapsed] = useState(false)
+  const [ventasCollapsed,  setVentasCollapsed]  = useState(false)
 
   useEffect(() => { fetchAll() }, [])
 
@@ -216,10 +218,14 @@ export default function IVA({ onMenuClick }) {
 
         {/* Tabla compras con IVA */}
         <div className="table-wrap" style={{ marginBottom: 16 }}>
-          <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', fontWeight: 600, fontSize: 13 }}>
+          <div
+            style={{ padding: '10px 16px', borderBottom: comprasCollapsed ? 'none' : '1px solid var(--border)', fontWeight: 600, fontSize: 13, cursor: 'pointer', userSelect: 'none', display: 'flex', alignItems: 'center', gap: 8 }}
+            onClick={() => setComprasCollapsed(v => !v)}
+          >
+            <span style={{ fontSize: 10 }}>{comprasCollapsed ? '▶' : '▼'}</span>
             📥 IVA Compras (Crédito Fiscal)
           </div>
-          {loading ? (
+          {!comprasCollapsed && (loading ? (
             <div className="loading"><div className="spinner" /></div>
           ) : conIVA.length === 0 ? (
             <div className="empty-state" style={{ padding: 24 }}><p>No hay facturas con IVA en este período</p></div>
@@ -262,7 +268,7 @@ export default function IVA({ onMenuClick }) {
                 </tfoot>
               </table>
             </div>
-          )}
+          ))}
         </div>
 
         {/* Tabla compras sin IVA */}
@@ -300,14 +306,20 @@ export default function IVA({ onMenuClick }) {
 
         {/* Tabla ventas */}
         <div className="table-wrap">
-          <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', fontWeight: 600, fontSize: 13, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>📤 IVA Ventas (Débito Fiscal)</span>
-            <button className="btn btn-primary btn-sm" onClick={() => setAddingVenta(v => !v)}>
+          <div
+            style={{ padding: '10px 16px', borderBottom: ventasCollapsed ? 'none' : '1px solid var(--border)', fontWeight: 600, fontSize: 13, display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', userSelect: 'none' }}
+            onClick={() => setVentasCollapsed(v => !v)}
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: 10 }}>{ventasCollapsed ? '▶' : '▼'}</span>
+              📤 IVA Ventas (Débito Fiscal)
+            </span>
+            <button className="btn btn-primary btn-sm" onClick={e => { e.stopPropagation(); setAddingVenta(v => !v) }}>
               {addingVenta ? '✕ Cancelar' : '+ Nueva venta'}
             </button>
           </div>
 
-          {addingVenta && (
+          {!ventasCollapsed && addingVenta && (
             <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', background: 'var(--bg2)', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <div>
                 <div style={{ fontSize: 11, color: 'var(--text2)', marginBottom: 2 }}>Fecha *</div>
@@ -343,7 +355,7 @@ export default function IVA({ onMenuClick }) {
             </div>
           )}
 
-          {loading ? (
+          {!ventasCollapsed && (loading ? (
             <div className="loading"><div className="spinner" /></div>
           ) : filtVentas.length === 0 ? (
             <div className="empty-state" style={{ padding: 24 }}><p>No hay ventas en este período</p></div>
