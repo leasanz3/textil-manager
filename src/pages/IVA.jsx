@@ -43,10 +43,11 @@ export default function IVA({ onMenuClick }) {
 
   async function fetchAll() {
     setLoading(true)
-    const [{ data: c }, { data: v }] = await Promise.all([
+    const [{ data: c, error: ec }, { data: v, error: ev }] = await Promise.all([
       supabase.from('compras').select('*').order('fecha', { ascending: false }),
       supabase.from('ventas_facturadas').select('*').order('fecha', { ascending: false }),
     ])
+    if (ec || ev) alert('Error al cargar: ' + (ec?.message || ev?.message))
     setCompras(c || [])
     setVentas(v || [])
     setLoading(false)
@@ -118,6 +119,10 @@ export default function IVA({ onMenuClick }) {
     const subtotal = Number(fv.subtotal)
     const iva      = Number(fv.iva)
     if (!fv.fecha || !fv.cliente.trim() || !(total > 0) || !(iva > 0)) return
+    if (Math.abs((subtotal + iva) - total) > 0.01) {
+      alert('Subtotal + IVA debe igualar el Total')
+      return
+    }
     setSavingVenta(true)
     const { data: { user } } = await supabase.auth.getUser()
     const { error } = await supabase.from('ventas_facturadas').insert({
