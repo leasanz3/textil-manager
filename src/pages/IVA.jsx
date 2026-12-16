@@ -404,7 +404,7 @@ export default function IVA({ onMenuClick }) {
                 </tfoot>
               </table>
             </div>
-          )}
+          ))}
         </div>
       </div>
     </div>
